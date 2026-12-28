@@ -10,8 +10,19 @@ import (
 )
 
 type ServerInterface interface {
+	//  (POST /auth/login)
+	Login(w http.ResponseWriter, r *http.Request)
 	//  (GET /users/current)
 	GetCurrentUser(w http.ResponseWriter, r *http.Request)
+}
+
+// Login operation middleware
+func LoginCtx(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 // GetCurrentUser operation middleware
@@ -32,6 +43,10 @@ func Handler(si ServerInterface) http.Handler {
 
 // HandlerFromMux creates http.Handler with routing matching OpenAPI spec based on the provided mux.
 func HandlerFromMux(si ServerInterface, r chi.Router) http.Handler {
+	r.Group(func(r chi.Router) {
+		r.Use(LoginCtx)
+		r.Post("/auth/login", si.Login)
+	})
 	r.Group(func(r chi.Router) {
 		r.Use(GetCurrentUserCtx)
 		r.Get("/users/current", si.GetCurrentUser)

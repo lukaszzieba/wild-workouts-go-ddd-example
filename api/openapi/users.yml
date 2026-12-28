@@ -15,6 +15,30 @@ security:
   - bearerAuth: []
 paths:
 
+  /auth/login:
+    post:
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '200':
+          description: todo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        '401':
+          description: invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /users/current:
     get:
       operationId: getCurrentUser
@@ -33,6 +57,25 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    Login:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+
+    Token:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+
     User:
       type: object
       required:

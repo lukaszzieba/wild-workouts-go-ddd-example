@@ -3,20 +3,26 @@ package auth
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
-	"firebase.google.com/go/auth"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/server/httperr"
 	"github.com/pkg/errors"
 )
 
-type FirebaseHttpMiddleware struct {
-	AuthClient *auth.Client
+type HttpMiddleware struct {
+	JWT JWT
+
+	// PublicPaths are available without a token
+	PublicPaths []string
 }
 
-func (a FirebaseHttpMiddleware) Middleware(next http.Handler) http.Handler {
+func (a HttpMiddleware) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := r.Context()
+		if slices.Contains(a.PublicPaths, r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
 
 		bearerToken := a.tokenFromHeader(r)
 		if bearerToken == "" {
@@ -24,7 +30,7 @@ func (a FirebaseHttpMiddleware) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		token, err := a.AuthClient.VerifyIDToken(ctx, bearerToken)
+		user, err := a.JWT.Verify(bearerToken)
 		if err != nil {
 			httperr.Unauthorised("unable-to-verify-jwt", err, w, r)
 			return
@@ -32,19 +38,14 @@ func (a FirebaseHttpMiddleware) Middleware(next http.Handler) http.Handler {
 
 		// it's always a good idea to use custom type as context value (in this case ctxKey)
 		// because nobody from the outside of the package will be able to override/read this value
-		ctx = context.WithValue(ctx, userContextKey, User{
-			UUID:        token.UID,
-			Email:       token.Claims["email"].(string),
-			Role:        token.Claims["role"].(string),
-			DisplayName: token.Claims["name"].(string),
-		})
+		ctx := context.WithValue(r.Context(), userContextKey, user)
 		r = r.WithContext(ctx)
 
 		next.ServeHTTP(w, r)
 	})
 }
 
-func (a FirebaseHttpMiddleware) tokenFromHeader(r *http.Request) string {
+func (a HttpMiddleware) tokenFromHeader(r *http.Request) string {
 	headerValue := r.Header.Get("Authorization")
 
 	if len(headerValue) > 7 && strings.ToLower(headerValue[0:6]) == "bearer" {

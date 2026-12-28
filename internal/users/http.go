@@ -1,16 +1,56 @@
 package main
 
 import (
+	"errors"
 	"net"
 	"net/http"
 
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/auth"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/server/httperr"
 	"github.com/go-chi/render"
+	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type HttpServer struct {
-	db db
+	db  db
+	jwt auth.JWT
+}
+
+func (h HttpServer) Login(w http.ResponseWriter, r *http.Request) {
+	login := Login{}
+	if err := render.Decode(r, &login); err != nil {
+		httperr.BadRequest("invalid-request", err, w, r)
+		return
+	}
+
+	user, err := h.db.queries().GetUserByEmail(r.Context(), login.Email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		httperr.Unauthorised("invalid-credentials", err, w, r)
+		return
+	}
+	if err != nil {
+		httperr.InternalError("cannot-get-user", err, w, r)
+		return
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(login.Password)); err != nil {
+		httperr.Unauthorised("invalid-credentials", err, w, r)
+		return
+	}
+
+	token, err := h.jwt.Sign(auth.User{
+		UUID:        user.ID,
+		Email:       user.Email,
+		Role:        user.Role,
+		DisplayName: user.DisplayName,
+	})
+	if err != nil {
+		httperr.InternalError("cannot-sign-token", err, w, r)
+		return
+	}
+
+	render.Respond(w, r, Token{Token: token})
 }
 
 func (h HttpServer) GetCurrentUser(w http.ResponseWriter, r *http.Request) {

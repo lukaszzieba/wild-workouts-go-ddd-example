@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/auth"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/genproto/users"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/logs"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/postgres"
@@ -32,9 +33,14 @@ func main() {
 	case "http":
 		go loadFixtures(usersDB)
 
+		jwt, err := auth.NewJWT(os.Getenv("JWT_SECRET"))
+		if err != nil {
+			panic(err)
+		}
+
 		server.RunHTTPServer(func(router chi.Router) http.Handler {
-			return HandlerFromMux(HttpServer{usersDB}, router)
-		})
+			return HandlerFromMux(HttpServer{usersDB, jwt}, router)
+		}, "/api/auth/login")
 	case "grpc":
 		server.RunGRPCServer(func(server *grpc.Server) {
 			svc := GrpcServer{usersDB}

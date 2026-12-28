@@ -1,25 +1,22 @@
 package server
 
 import (
-	"context"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 
-	firebase "firebase.google.com/go"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/auth"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/logs"
 	"github.com/go-chi/chi"
 	"github.com/go-chi/chi/middleware"
 	"github.com/go-chi/cors"
 	"github.com/sirupsen/logrus"
-	"google.golang.org/api/option"
 )
 
-func RunHTTPServer(createHandler func(router chi.Router) http.Handler) {
+// RunHTTPServer requires a valid token for all paths except publicPaths.
+func RunHTTPServer(createHandler func(router chi.Router) http.Handler, publicPaths ...string) {
 	apiRouter := chi.NewRouter()
-	setMiddlewares(apiRouter)
+	setMiddlewares(apiRouter, publicPaths)
 
 	rootRouter := chi.NewRouter()
 	// we are mounting all APIs under /api path
@@ -30,14 +27,14 @@ func RunHTTPServer(createHandler func(router chi.Router) http.Handler) {
 	http.ListenAndServe(":"+os.Getenv("PORT"), rootRouter)
 }
 
-func setMiddlewares(router *chi.Mux) {
+func setMiddlewares(router *chi.Mux, publicPaths []string) {
 	router.Use(middleware.RequestID)
 	router.Use(middleware.RealIP)
 	router.Use(logs.NewStructuredLogger(logrus.StandardLogger()))
 	router.Use(middleware.Recoverer)
 
 	addCorsMiddleware(router)
-	addAuthMiddleware(router)
+	addAuthMiddleware(router, publicPaths)
 
 	router.Use(
 		middleware.SetHeader("X-Content-Type-Options", "nosniff"),
@@ -46,29 +43,13 @@ func setMiddlewares(router *chi.Mux) {
 	router.Use(middleware.NoCache)
 }
 
-func addAuthMiddleware(router *chi.Mux) {
-	if mockAuth, _ := strconv.ParseBool(os.Getenv("MOCK_AUTH")); mockAuth {
-		router.Use(auth.HttpMockMiddleware)
-		return
-	}
-
-	var opts []option.ClientOption
-	if file := os.Getenv("SERVICE_ACCOUNT_FILE"); file != "" {
-		opts = append(opts, option.WithCredentialsFile(file))
-	}
-
-	config := &firebase.Config{ProjectID: os.Getenv("GCP_PROJECT")}
-	firebaseApp, err := firebase.NewApp(context.Background(), config, opts...)
+func addAuthMiddleware(router *chi.Mux, publicPaths []string) {
+	jwt, err := auth.NewJWT(os.Getenv("JWT_SECRET"))
 	if err != nil {
-		logrus.Fatalf("error initializing app: %v\n", err)
+		logrus.WithError(err).Fatal("Unable to create auth middleware, is JWT_SECRET env set?")
 	}
 
-	authClient, err := firebaseApp.Auth(context.Background())
-	if err != nil {
-		logrus.WithError(err).Fatal("Unable to create firebase Auth client")
-	}
-
-	router.Use(auth.FirebaseHttpMiddleware{authClient}.Middleware)
+	router.Use(auth.HttpMiddleware{JWT: jwt, PublicPaths: publicPaths}.Middleware)
 }
 
 func addCorsMiddleware(router *chi.Mux) {
