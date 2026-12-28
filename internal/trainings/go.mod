@@ -3,18 +3,18 @@ module github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/trainings
 go 1.27
 
 require (
-	cloud.google.com/go v0.38.0
 	github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common v0.0.0-00010101000000-000000000000
 	github.com/deepmap/oapi-codegen v1.3.6
 	github.com/go-chi/chi v4.1.0+incompatible
 	github.com/go-chi/render v1.0.1
 	github.com/golang/protobuf v1.3.3
 	github.com/google/uuid v1.1.1
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/pkg/errors v0.9.1
-	google.golang.org/api v0.21.0
 )
 
 require (
+	cloud.google.com/go v0.38.0 // indirect
 	firebase.google.com/go v3.12.0+incompatible // indirect
 	github.com/dgrijalva/jwt-go v3.2.0+incompatible // indirect
 	github.com/go-chi/cors v1.0.1 // indirect
@@ -23,6 +23,9 @@ require (
 	github.com/googleapis/gax-go/v2 v2.0.5 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware v1.2.0 // indirect
 	github.com/hpcloud/tail v1.0.0 // indirect
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/konsorten/go-windows-terminal-sequences v1.0.1 // indirect
 	github.com/labstack/echo/v4 v4.1.11 // indirect
 	github.com/labstack/gommon v0.3.0 // indirect
@@ -37,8 +40,10 @@ require (
 	golang.org/x/crypto v0.0.0-20191112222119-e1110fd1c708 // indirect
 	golang.org/x/net v0.0.0-20191112182307-2180aed22343 // indirect
 	golang.org/x/oauth2 v0.0.0-20190604053449-0f29369cfe45 // indirect
+	golang.org/x/sync v0.22.0 // indirect
 	golang.org/x/sys v0.0.0-20200223170610-d5e6a3e2c0ae // indirect
 	golang.org/x/text v0.41.0 // indirect
+	google.golang.org/api v0.21.0 // indirect
 	google.golang.org/appengine v1.5.0 // indirect
 	google.golang.org/genproto v0.0.0-20190819201941-24fa4b261c55 // indirect
 	google.golang.org/grpc v1.28.0 // indirect

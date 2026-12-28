@@ -3,11 +3,10 @@ package main
 import (
 	"context"
 	"net/http"
-	"os"
 
-	"cloud.google.com/go/firestore"
 	grpcClient "github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/client"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/logs"
+	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/postgres"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/server"
 	"github.com/go-chi/chi"
 )
@@ -16,10 +15,11 @@ func main() {
 	logs.Init()
 
 	ctx := context.Background()
-	client, err := firestore.NewClient(ctx, os.Getenv("GCP_PROJECT"))
+	pool, err := postgres.NewPool(ctx)
 	if err != nil {
 		panic(err)
 	}
+	defer pool.Close()
 
 	trainerClient, closeTrainerClient, err := grpcClient.NewTrainerClient()
 	if err != nil {
@@ -33,9 +33,9 @@ func main() {
 	}
 	defer closeUsersClient()
 
-	firebaseDB := db{client}
+	trainingsDB := db{pool}
 
 	server.RunHTTPServer(func(router chi.Router) http.Handler {
-		return HandlerFromMux(HttpServer{firebaseDB, trainerClient, usersClient}, router)
+		return HandlerFromMux(HttpServer{trainingsDB, trainerClient, usersClient}, router)
 	})
 }

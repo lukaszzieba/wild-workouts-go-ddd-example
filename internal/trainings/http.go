@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"time"
 
-	"cloud.google.com/go/firestore"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/auth"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/genproto/trainer"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/genproto/users"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/server/httperr"
+	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/trainings/sqlc"
 	"github.com/go-chi/chi"
 	"github.com/go-chi/render"
 	"github.com/golang/protobuf/ptypes"
@@ -72,14 +72,14 @@ func (h HttpServer) CreateTraining(w http.ResponseWriter, r *http.Request) {
 		Uuid:     uuid.New().String(),
 	}
 
-	collection := h.db.TrainingsCollection()
+	err = h.db.RunTransaction(r.Context(), func(queries *sqlc.Queries) error {
+		ctx := r.Context()
 
-	err = h.db.firestoreClient.RunTransaction(r.Context(), func(ctx context.Context, tx *firestore.Transaction) error {
-		docs, err := tx.Documents(collection.Where("Time", "==", postTraining.Time)).GetAll()
+		trainingsCount, err := queries.CountTrainingsAt(ctx, postTraining.Time)
 		if err != nil {
-			return errors.Wrap(err, "unable to get actual docs")
+			return errors.Wrap(err, "unable to get actual trainings")
 		}
-		if len(docs) > 0 {
+		if trainingsCount > 0 {
 			return errors.Errorf("there is training already at %s", postTraining.Time)
 		}
 
@@ -104,7 +104,13 @@ func (h HttpServer) CreateTraining(w http.ResponseWriter, r *http.Request) {
 			return errors.Wrap(err, "unable to update trainer hour")
 		}
 
-		return tx.Create(collection.Doc(training.Uuid), training)
+		return queries.CreateTraining(ctx, sqlc.CreateTrainingParams{
+			Uuid:     training.Uuid,
+			UserUuid: training.UserUuid,
+			UserName: training.User,
+			Time:     training.Time,
+			Notes:    training.Notes,
+		})
 	})
 	if err != nil {
 		httperr.InternalError("cannot-create-training", err, w, r)
@@ -121,20 +127,12 @@ func (h HttpServer) CancelTraining(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	trainingsCollection := h.db.TrainingsCollection()
+	err = h.db.RunTransaction(r.Context(), func(queries *sqlc.Queries) error {
+		ctx := r.Context()
 
-	err = h.db.firestoreClient.RunTransaction(r.Context(), func(ctx context.Context, tx *firestore.Transaction) error {
-		trainingDocumentRef := trainingsCollection.Doc(trainingUUID)
-
-		firestoreTraining, err := tx.Get(trainingDocumentRef)
+		training, err := getTraining(ctx, queries, trainingUUID)
 		if err != nil {
-			return errors.Wrap(err, "unable to get actual docs")
-		}
-
-		training := &Training{}
-		err = firestoreTraining.DataTo(training)
-		if err != nil {
-			return errors.Wrap(err, "unable to load document")
+			return errors.Wrap(err, "could not find training")
 		}
 
 		if user.Role != "trainer" && training.UserUuid != user.UUID {
@@ -178,7 +176,7 @@ func (h HttpServer) CancelTraining(w http.ResponseWriter, r *http.Request) {
 			return errors.Wrap(err, "unable to update trainer hour")
 		}
 
-		return tx.Delete(trainingDocumentRef)
+		return queries.DeleteTraining(ctx, trainingUUID)
 	})
 	if err != nil {
 		httperr.InternalError("cannot-update-training", err, w, r)
@@ -207,26 +205,20 @@ func (h HttpServer) RescheduleTraining(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	collection := h.db.TrainingsCollection()
+	err = h.db.RunTransaction(r.Context(), func(queries *sqlc.Queries) error {
+		ctx := r.Context()
 
-	err = h.db.firestoreClient.RunTransaction(r.Context(), func(ctx context.Context, tx *firestore.Transaction) error {
-		doc, err := tx.Get(h.db.TrainingsCollection().Doc(trainingUUID))
+		training, err := getTraining(ctx, queries, trainingUUID)
 		if err != nil {
 			return errors.Wrap(err, "could not find training")
 		}
 
-		docs, err := tx.Documents(collection.Where("Time", "==", rescheduleTraining.Time)).GetAll()
+		trainingsCount, err := queries.CountTrainingsAt(ctx, rescheduleTraining.Time)
 		if err != nil {
-			return errors.Wrap(err, "unable to get actual docs")
+			return errors.Wrap(err, "unable to get actual trainings")
 		}
-		if len(docs) > 0 {
+		if trainingsCount > 0 {
 			return errors.Errorf("there is training already at %s", rescheduleTraining.Time)
-		}
-
-		var training Training
-		err = doc.DataTo(&training)
-		if err != nil {
-			return errors.Wrap(err, "could not unmarshal training")
 		}
 
 		if training.canBeCancelled() {
@@ -243,7 +235,7 @@ func (h HttpServer) RescheduleTraining(w http.ResponseWriter, r *http.Request) {
 			training.Notes = rescheduleTraining.Notes
 		}
 
-		return tx.Set(collection.Doc(training.Uuid), training)
+		return updateTraining(ctx, queries, training)
 	})
 	if err != nil {
 		httperr.InternalError("cannot-update-training", err, w, r)
@@ -260,16 +252,12 @@ func (h HttpServer) ApproveRescheduleTraining(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	err = h.db.firestoreClient.RunTransaction(r.Context(), func(ctx context.Context, tx *firestore.Transaction) error {
-		doc, err := tx.Get(h.db.TrainingsCollection().Doc(trainingUUID))
+	err = h.db.RunTransaction(r.Context(), func(queries *sqlc.Queries) error {
+		ctx := r.Context()
+
+		training, err := getTraining(ctx, queries, trainingUUID)
 		if err != nil {
 			return errors.Wrap(err, "could not find training")
-		}
-
-		var training Training
-		err = doc.DataTo(&training)
-		if err != nil {
-			return errors.Wrap(err, "could not unmarshal training")
 		}
 
 		if training.ProposedTime == nil {
@@ -288,7 +276,7 @@ func (h HttpServer) ApproveRescheduleTraining(w http.ResponseWriter, r *http.Req
 		training.Time = *training.ProposedTime
 		training.ProposedTime = nil
 
-		return tx.Set(h.db.TrainingsCollection().Doc(training.Uuid), training)
+		return updateTraining(ctx, queries, training)
 	})
 	if err != nil {
 		httperr.InternalError("cannot-update-training", err, w, r)
@@ -305,16 +293,12 @@ func (h HttpServer) RejectRescheduleTraining(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	err = h.db.firestoreClient.RunTransaction(r.Context(), func(ctx context.Context, tx *firestore.Transaction) error {
-		doc, err := tx.Get(h.db.TrainingsCollection().Doc(trainingUUID))
+	err = h.db.RunTransaction(r.Context(), func(queries *sqlc.Queries) error {
+		ctx := r.Context()
+
+		training, err := getTraining(ctx, queries, trainingUUID)
 		if err != nil {
 			return errors.Wrap(err, "could not find training")
-		}
-
-		var training Training
-		err = doc.DataTo(&training)
-		if err != nil {
-			return errors.Wrap(err, "could not unmarshal training")
 		}
 
 		if training.MoveProposedBy == nil {
@@ -326,7 +310,7 @@ func (h HttpServer) RejectRescheduleTraining(w http.ResponseWriter, r *http.Requ
 
 		training.ProposedTime = nil
 
-		return tx.Set(h.db.TrainingsCollection().Doc(training.Uuid), training)
+		return updateTraining(ctx, queries, training)
 	})
 	if err != nil {
 		httperr.InternalError("cannot-update-training", err, w, r)
