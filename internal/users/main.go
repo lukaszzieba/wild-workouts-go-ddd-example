@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"cloud.google.com/go/firestore"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/genproto/users"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/logs"
+	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/postgres"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/server"
 	"github.com/go-chi/chi"
 	"google.golang.org/grpc"
@@ -19,23 +19,25 @@ func main() {
 	logs.Init()
 
 	ctx := context.Background()
-	firestoreClient, err := firestore.NewClient(ctx, os.Getenv("GCP_PROJECT"))
+	pool, err := postgres.NewPool(ctx)
 	if err != nil {
 		panic(err)
 	}
-	firebaseDB := db{firestoreClient}
+	defer pool.Close()
+
+	usersDB := db{pool}
 
 	serverType := strings.ToLower(os.Getenv("SERVER_TO_RUN"))
 	switch serverType {
 	case "http":
-		go loadFixtures(firebaseDB)
+		go loadFixtures(usersDB)
 
 		server.RunHTTPServer(func(router chi.Router) http.Handler {
-			return HandlerFromMux(HttpServer{firebaseDB}, router)
+			return HandlerFromMux(HttpServer{usersDB}, router)
 		})
 	case "grpc":
 		server.RunGRPCServer(func(server *grpc.Server) {
-			svc := GrpcServer{firebaseDB}
+			svc := GrpcServer{usersDB}
 			users.RegisterUsersServiceServer(server, svc)
 		})
 	default:

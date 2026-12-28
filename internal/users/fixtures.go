@@ -2,17 +2,14 @@ package main
 
 import (
 	"context"
-	"os"
-	"strconv"
 	"time"
 
-	firebase "firebase.google.com/go"
-	"firebase.google.com/go/auth"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/client"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/genproto/users"
+	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/users/sqlc"
 	"github.com/pkg/errors"
 	"github.com/sirupsen/logrus"
-	"google.golang.org/api/option"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func loadFixtures(db db) {
@@ -29,20 +26,15 @@ func loadFixtures(db db) {
 
 	var attendeeUUIDs []string
 	var err error
-	if mockAuth, _ := strconv.ParseBool(os.Getenv("MOCK_AUTH")); !mockAuth {
-		for {
-			attendeeUUIDs, err = createFirebaseUsers()
-			if err == nil {
-				logrus.Debug("Firestore users created")
-				break
-			}
-
-			logrus.WithError(err).Warn("Unable to create Firestore user")
-			time.Sleep(10 * time.Second)
+	for {
+		attendeeUUIDs, err = createUsers(db)
+		if err == nil {
+			logrus.Debug("Users created")
+			break
 		}
-	} else {
-		// ugly copy from web/src/repositories/user.js
-		attendeeUUIDs = []string{"2"}
+
+		logrus.WithError(err).Warn("Unable to create users")
+		time.Sleep(10 * time.Second)
 	}
 
 	for {
@@ -58,42 +50,29 @@ func loadFixtures(db db) {
 	logrus.WithField("after", time.Now().Sub(start)).Debug("Users fixtures loaded")
 }
 
-func createFirebaseUsers() ([]string, error) {
+func createUsers(db db) ([]string, error) {
 	var attendeeUUIDs []string
 
-	var opts []option.ClientOption
-	if file := os.Getenv("SERVICE_ACCOUNT_FILE"); file != "" {
-		opts = append(opts, option.WithCredentialsFile(file))
-	}
-
-	config := &firebase.Config{ProjectID: os.Getenv("GCP_PROJECT")}
-	firebaseApp, err := firebase.NewApp(context.Background(), config, opts...)
-	if err != nil {
-		return nil, err
-	}
-
-	authClient, err := firebaseApp.Auth(context.Background())
-	if err != nil {
-		return nil, err
-	}
-
 	usersToCreate := []struct {
+		UUID        string
 		Email       string
 		DisplayName string
 		Role        string
 	}{
 		{
-
+			UUID:        "7c1f0b0e-6d0b-4a55-9a8e-0d5f4d1f0001",
 			Email:       "trainer@threedots.tech",
 			DisplayName: "Trainer",
 			Role:        "trainer",
 		},
 		{
+			UUID:        "7c1f0b0e-6d0b-4a55-9a8e-0d5f4d1f0002",
 			Email:       "attendee@threedots.tech",
 			DisplayName: "Mariusz Pudzianowski",
 			Role:        "attendee",
 		},
 		{
+			UUID:        "7c1f0b0e-6d0b-4a55-9a8e-0d5f4d1f0003",
 			Email:       "attendee2@threedots.tech",
 			DisplayName: "Arnold Schwarzenegger",
 			Role:        "attendee",
@@ -101,35 +80,24 @@ func createFirebaseUsers() ([]string, error) {
 	}
 
 	for _, user := range usersToCreate {
-		userToCreate := (&auth.UserToCreate{}).
-			Email(user.Email).
-			Password("123456").
-			DisplayName(user.DisplayName)
-
-		createdUser, err := authClient.CreateUser(context.Background(), userToCreate)
-		if err != nil && auth.IsEmailAlreadyExists(err) {
-			existingUser, err := authClient.GetUserByEmail(context.Background(), user.Email)
-			if err != nil {
-				return nil, errors.Wrap(err, "unable to get created user")
-			}
-			if user.Role == "attendee" {
-				attendeeUUIDs = append(attendeeUUIDs, existingUser.UID)
-			}
-			continue
-		}
+		passwordHash, err := bcrypt.GenerateFromPassword([]byte("123456"), bcrypt.DefaultCost)
 		if err != nil {
-			return nil, err
+			return nil, errors.Wrap(err, "unable to hash password")
 		}
 
-		err = authClient.SetCustomUserClaims(context.Background(), createdUser.UID, map[string]interface{}{
-			"role": user.Role,
+		err = db.queries().CreateUserIfNotExists(context.Background(), sqlc.CreateUserIfNotExistsParams{
+			ID:           user.UUID,
+			Email:        user.Email,
+			PasswordHash: string(passwordHash),
+			DisplayName:  user.DisplayName,
+			Role:         user.Role,
 		})
 		if err != nil {
-			return nil, err
+			return nil, errors.Wrap(err, "unable to create user")
 		}
 
 		if user.Role == "attendee" {
-			attendeeUUIDs = append(attendeeUUIDs, createdUser.UID)
+			attendeeUUIDs = append(attendeeUUIDs, user.UUID)
 		}
 	}
 

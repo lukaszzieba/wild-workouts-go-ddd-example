@@ -37,7 +37,7 @@ func (h HttpServer) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 
 	userResponse := User{
 		DisplayName: authUser.DisplayName,
-		Balance:     user.Balance,
+		Balance:     int(user.Balance),
 		Role:        authUser.Role,
 	}
 
