@@ -20,7 +20,7 @@ func NewTrainerClient() (client trainer.TrainerServiceClient, close func() error
 		return nil, func() error { return nil }, errors.New("empty env TRAINER_GRPC_ADDR")
 	}
 
-	opts, err := grpcDialOpts(grpcAddr)
+	opts, err := grpcDialOpts()
 	if err != nil {
 		return nil, func() error { return nil }, err
 	}
@@ -43,7 +43,7 @@ func NewUsersClient() (client users.UsersServiceClient, close func() error, err 
 		return nil, func() error { return nil }, errors.New("empty env USERS_GRPC_ADDR")
 	}
 
-	opts, err := grpcDialOpts(grpcAddr)
+	opts, err := grpcDialOpts()
 	if err != nil {
 		return nil, func() error { return nil }, err
 	}
@@ -60,7 +60,7 @@ func WaitForUsersService(timeout time.Duration) bool {
 	return waitForPort(os.Getenv("USERS_GRPC_ADDR"), timeout)
 }
 
-func grpcDialOpts(grpcAddr string) ([]grpc.DialOption, error) {
+func grpcDialOpts() ([]grpc.DialOption, error) {
 	if noTLS, _ := strconv.ParseBool(os.Getenv("GRPC_NO_TLS")); noTLS {
 		return []grpc.DialOption{grpc.WithInsecure()}, nil
 	}
@@ -75,6 +75,5 @@ func grpcDialOpts(grpcAddr string) ([]grpc.DialOption, error) {
 
 	return []grpc.DialOption{
 		grpc.WithTransportCredentials(creds),
-		grpc.WithPerRPCCredentials(newMetadataServerToken(grpcAddr)),
 	}, nil
 }

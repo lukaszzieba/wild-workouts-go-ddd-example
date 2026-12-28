@@ -3,7 +3,6 @@ module github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common
 go 1.27
 
 require (
-	cloud.google.com/go v0.38.0
 	github.com/go-chi/chi v4.1.0+incompatible
 	github.com/go-chi/cors v1.0.1
 	github.com/go-chi/render v1.0.1

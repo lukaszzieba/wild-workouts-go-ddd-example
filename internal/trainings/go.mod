@@ -14,7 +14,6 @@ require (
 )
 
 require (
-	cloud.google.com/go v0.38.0 // indirect
 	github.com/go-chi/cors v1.0.1 // indirect
 	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware v1.2.0 // indirect
