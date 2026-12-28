@@ -16,7 +16,5 @@
 # Dependency directories (remove the comment below to include it)
 vendor/
 
-/web/src/repositories/clients/*
-!/web/src/repositories/clients/trainer/src/
-!/web/src/repositories/clients/trainings/src/
-!/web/src/repositories/clients/users/src/
+/web/src/repositories/clients/*/*
+!/web/src/repositories/clients/*/src/
