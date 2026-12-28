@@ -97,3 +97,25 @@ services:
       - "127.0.0.1:8787:8787"
       - "127.0.0.1:4000:4000"
     restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    env_file:
+      - .env
+    volumes:
+      - postgres:/var/lib/postgresql
+      # executed only when the volume is empty, run `docker compose down -v` after changing a schema
+      - ./internal/users/sql/schema.sql:/docker-entrypoint-initdb.d/users.sql:ro
+      - ./internal/trainer/sql/schema.sql:/docker-entrypoint-initdb.d/trainer.sql:ro
+      - ./internal/trainings/sql/schema.sql:/docker-entrypoint-initdb.d/trainings.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # -h is required, because during the initialization Postgres listens only on the unix socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  postgres:

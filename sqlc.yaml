@@ -1,0 +1,48 @@
+version: "2"
+
+overrides:
+  go:
+    overrides:
+      - db_type: uuid
+        go_type: string
+      - db_type: timestamptz
+        go_type: time.Time
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+    rename:
+      users_user: User
+      trainer_hour: Hour
+      trainings_training: Training
+
+sql:
+  - engine: postgresql
+    schema: internal/users/sql/schema.sql
+    queries: internal/users/sql/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: internal/users/sqlc
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: internal/trainer/sql/schema.sql
+    queries: internal/trainer/sql/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: internal/trainer/sqlc
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: internal/trainings/sql/schema.sql
+    queries: internal/trainings/sql/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: internal/trainings/sqlc
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
