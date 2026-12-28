@@ -93,10 +93,10 @@ func loadTrainerFixtures(ctx context.Context) error {
 }
 
 func canLoadFixtures(ctx context.Context, db db) (bool, error) {
-	documents, err := db.TrainerHoursCollection().Limit(daysToSet).Documents(ctx).GetAll()
+	dates, err := db.queries().CountDates(ctx)
 	if err != nil {
 		return false, err
 	}
 
-	return len(documents) < daysToSet, nil
+	return dates < daysToSet, nil
 }

@@ -3,20 +3,20 @@ module github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/trainer
 go 1.27
 
 require (
-	cloud.google.com/go/firestore v1.2.0
 	github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common v0.0.0-00010101000000-000000000000
 	github.com/deepmap/oapi-codegen v1.3.6
 	github.com/go-chi/chi v4.1.0+incompatible
 	github.com/go-chi/render v1.0.1
 	github.com/golang/protobuf v1.3.5
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/pkg/errors v0.9.1
 	github.com/sirupsen/logrus v1.5.0
-	google.golang.org/api v0.21.0
 	google.golang.org/grpc v1.28.0
 )
 
 require (
 	cloud.google.com/go v0.55.0 // indirect
+	cloud.google.com/go/firestore v1.2.0 // indirect
 	cloud.google.com/go/storage v1.6.0 // indirect
 	firebase.google.com/go v3.12.0+incompatible // indirect
 	github.com/BurntSushi/toml v0.3.1 // indirect
@@ -27,6 +27,9 @@ require (
 	github.com/googleapis/gax-go/v2 v2.0.5 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware v1.2.0 // indirect
 	github.com/hpcloud/tail v1.0.0 // indirect
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/jstemmer/go-junit-report v0.9.1 // indirect
 	github.com/konsorten/go-windows-terminal-sequences v1.0.1 // indirect
 	github.com/labstack/echo/v4 v4.1.11 // indirect
@@ -50,6 +53,7 @@ require (
 	golang.org/x/text v0.41.0 // indirect
 	golang.org/x/tools v0.48.0 // indirect
 	golang.org/x/tools/go/expect v0.1.1-deprecated // indirect
+	google.golang.org/api v0.21.0 // indirect
 	google.golang.org/appengine v1.6.5 // indirect
 	google.golang.org/genproto v0.0.0-20200403120447-c50568487044 // indirect
 	gopkg.in/fsnotify.v1 v1.4.7 // indirect

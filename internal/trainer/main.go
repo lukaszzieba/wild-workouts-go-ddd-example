@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"cloud.google.com/go/firestore"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/genproto/trainer"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/logs"
+	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/postgres"
 	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/common/server"
 	"github.com/go-chi/chi"
 	"google.golang.org/grpc"
@@ -19,24 +19,25 @@ func main() {
 	logs.Init()
 
 	ctx := context.Background()
-	firebaseClient, err := firestore.NewClient(ctx, os.Getenv("GCP_PROJECT"))
+	pool, err := postgres.NewPool(ctx)
 	if err != nil {
 		panic(err)
 	}
+	defer pool.Close()
 
-	firebaseDB := db{firebaseClient}
+	trainerDB := db{pool}
 
 	serverType := strings.ToLower(os.Getenv("SERVER_TO_RUN"))
 	switch serverType {
 	case "http":
-		go loadFixtures(firebaseDB)
+		go loadFixtures(trainerDB)
 
 		server.RunHTTPServer(func(router chi.Router) http.Handler {
-			return HandlerFromMux(HttpServer{firebaseDB}, router)
+			return HandlerFromMux(HttpServer{trainerDB}, router)
 		})
 	case "grpc":
 		server.RunGRPCServer(func(server *grpc.Server) {
-			svc := GrpcServer{firebaseDB}
+			svc := GrpcServer{trainerDB}
 			trainer.RegisterTrainerServiceServer(server, svc)
 		})
 	default:

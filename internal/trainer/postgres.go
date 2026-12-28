@@ -6,49 +6,51 @@ import (
 	"sort"
 	"time"
 
-	"cloud.google.com/go/firestore"
+	"github.com/ThreeDotsLabs/wild-workouts-go-ddd-example/internal/trainer/sqlc"
 	"github.com/deepmap/oapi-codegen/pkg/types"
 	"github.com/go-chi/render"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pkg/errors"
-	"google.golang.org/api/iterator"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 type db struct {
-	firestoreClient *firestore.Client
+	pool *pgxpool.Pool
 }
 
-func (d db) TrainerHoursCollection() *firestore.CollectionRef {
-	return d.firestoreClient.Collection("trainer-hours")
-}
-
-func (d db) DocumentRef(dateTimeToUpdate time.Time) *firestore.DocumentRef {
-	return d.TrainerHoursCollection().Doc(dateTimeToUpdate.Format("2006-01-02"))
+func (d db) queries() *sqlc.Queries {
+	return sqlc.New(d.pool)
 }
 
 func (d db) DateModel(ctx context.Context, dateToFind time.Time) (Date, error) {
-	date := Date{}
+	day := dateToFind.UTC().Truncate(time.Hour * 24)
 
-	doc, err := d.DocumentRef(dateToFind).Get(ctx)
-
-	if err != nil && status.Code(err) != codes.NotFound {
+	hours, err := d.queries().GetHoursOfDate(ctx, day)
+	if err != nil {
 		return Date{}, err
 	}
-	if err != nil && status.Code(err) == codes.NotFound {
-		date = Date{
-			Date: types.Date{Time: dateToFind.UTC().Truncate(time.Hour * 24)},
-		}
-	} else {
-		err := doc.DataTo(&date)
-		if err != nil {
-			return Date{}, err
-		}
+
+	date := Date{
+		Date: types.Date{Time: day},
+	}
+	for _, hour := range hours {
+		addHour(&date, hour)
 	}
 
 	date = setDefaultAvailability(date)
 
 	return date, nil
+}
+
+func addHour(date *Date, hour sqlc.Hour) {
+	date.Hours = append(date.Hours, Hour{
+		Available:            hour.Available,
+		HasTrainingScheduled: hour.HasTrainingScheduled,
+		Hour:                 hour.Hour,
+	})
+	if hour.Available && !hour.HasTrainingScheduled {
+		date.HasFreeHours = true
+	}
 }
 
 func (d db) GetDates(ctx context.Context, params *GetTrainerAvailableHoursParams) ([]Date, error) {
@@ -67,46 +69,52 @@ func (d db) GetDates(ctx context.Context, params *GetTrainerAvailableHoursParams
 }
 
 func (d db) QueryDates(params *GetTrainerAvailableHoursParams, ctx context.Context) ([]Date, error) {
-	iter := d.
-		TrainerHoursCollection().
-		Where("Date.Time", ">=", params.DateFrom).
-		Where("Date.Time", "<=", params.DateTo).
-		Documents(ctx)
+	hours, err := d.queries().GetHoursBetweenDates(ctx, sqlc.GetHoursBetweenDatesParams{
+		DateFrom: params.DateFrom,
+		DateTo:   params.DateTo,
+	})
+	if err != nil {
+		return nil, err
+	}
 
 	var dates []Date
 
-	for {
-		doc, err := iter.Next()
-		if err == iterator.Done {
-			break
-		}
-		if err != nil {
-			return nil, err
-		}
+	// hours are sorted, so all hours of one date are next to each other
+	for _, hour := range hours {
+		day := hour.Hour.Truncate(time.Hour * 24)
 
-		date := Date{}
-		if err := doc.DataTo(&date); err != nil {
-			return nil, err
+		if len(dates) == 0 || !dates[len(dates)-1].Date.Equal(day) {
+			dates = append(dates, Date{
+				Date: types.Date{Time: day},
+			})
 		}
-		date = setDefaultAvailability(date)
-		dates = append(dates, date)
+		addHour(&dates[len(dates)-1], hour)
+	}
+
+	for i := range dates {
+		dates[i] = setDefaultAvailability(dates[i])
 	}
 
 	return dates, nil
 }
 
 func (d db) SaveModel(ctx context.Context, date Date) error {
-	hasFreeHours := false
-	for _, hour := range date.Hours {
-		if hour.Available && !hour.HasTrainingScheduled {
-			hasFreeHours = true
-			break
-		}
-	}
-	date.HasFreeHours = hasFreeHours
+	return pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
+		queries := sqlc.New(tx)
 
-	_, err := d.DocumentRef(date.Date.Time).Set(ctx, date)
-	return err
+		for _, hour := range date.Hours {
+			err := queries.SaveHour(ctx, sqlc.SaveHourParams{
+				Hour:                 hour.Hour,
+				Available:            hour.Available,
+				HasTrainingScheduled: hour.HasTrainingScheduled,
+			})
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 }
 
 const (
