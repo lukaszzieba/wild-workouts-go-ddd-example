@@ -14,6 +14,8 @@
 
 import ApiClient from './ApiClient';
 import Error from './model/Error';
+import Login from './model/Login';
+import Token from './model/Token';
 import User from './model/User';
 import DefaultApi from './api/DefaultApi';
 
@@ -61,6 +63,18 @@ export {
      * @property {module:model/Error}
      */
     Error,
+
+    /**
+     * The Login model constructor.
+     * @property {module:model/Login}
+     */
+    Login,
+
+    /**
+     * The Token model constructor.
+     * @property {module:model/Token}
+     */
+    Token,
 
     /**
      * The User model constructor.

@@ -14,7 +14,6 @@ import Calendar from './pages/Calendar'
 import ScheduleTraining from './pages/ScheduleTraining'
 import Login from './pages/Login'
 import SetSchedule from './pages/SetSchedule'
-import {loadFirebaseConfig} from "./firebase";
 import {Auth, setApiClientsAuth} from "./repositories/auth";
 
 Vue.use(VueRouter)
@@ -88,18 +87,6 @@ const app = new Vue({
     router,
 })
 
+setApiClientsAuth(Auth.getToken())
 
-loadFirebaseConfig()
-    .then(function () {
-        return Auth.waitForAuthReady()
-    })
-    .then(function () {
-        return Auth.getJwtToken(false)
-    })
-    .then(token => {
-        setApiClientsAuth(token)
-    })
-    .finally(function () {
-        app.$mount('#app')
-    })
-
+app.$mount('#app')

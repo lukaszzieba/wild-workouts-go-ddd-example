@@ -1,9 +1,8 @@
 import UsersDefaultApi from './clients/users/src/api/DefaultApi'
 import {ApiClient as UsersApiClient} from './clients/users/src'
+import Login from './clients/users/src/model/Login'
 
-import 'firebase/auth';
-
-import {Auth, setApiClientsAuth} from "./auth";
+import {Auth} from "./auth";
 
 export const Trainer = 'trainer';
 export const Attendee = 'attendee';
@@ -34,15 +33,17 @@ export function getTrainingBalance(callback) {
 }
 
 export function loginUser(login, password) {
-    return Auth.login(login, password)
-        .then(function () {
-            return Auth.waitForAuthReady()
+    return new Promise((resolve, reject) => {
+        usersAPI.login(new Login(login, password), (error, data) => {
+            if (!error) {
+                resolve(data.token)
+                return
+            }
+            reject(error)
         })
-        .then(function () {
-            return Auth.getJwtToken(false)
-        })
+    })
         .then(token => {
-            setApiClientsAuth(token)
+            Auth.setToken(token)
         })
         .then(function () {
             return new Promise(((resolve, reject) => {
@@ -63,18 +64,14 @@ export function loginUser(login, password) {
 export function getTestUsers() {
     return [
         {
-            'uuid': '1',
             'login': 'trainer@threedots.tech',
             'password': '123456',
             'role': 'trainer',
-            'name': 'Trainer',
         },
         {
-            'uuid': '2',
             'login': 'attendee@threedots.tech',
             'password': '123456',
             'role': 'attendee',
-            'name': 'Mock Arnie',
         },
     ]
 }

@@ -13,6 +13,9 @@
 
 
 import ApiClient from "../ApiClient";
+import Error from '../model/Error';
+import Login from '../model/Login';
+import Token from '../model/Token';
 import User from '../model/User';
 
 /**
@@ -64,6 +67,46 @@ export default class DefaultApi {
       let returnType = User;
       return this.apiClient.callApi(
         '/users/current', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null, callback
+      );
+    }
+
+    /**
+     * Callback function to receive the result of the login operation.
+     * @callback module:api/DefaultApi~loginCallback
+     * @param {String} error Error message, if any.
+     * @param {module:model/Token} data The data returned by the service call.
+     * @param {String} response The complete HTTP response.
+     */
+
+    /**
+     * @param {module:model/Login} login 
+     * @param {module:api/DefaultApi~loginCallback} callback The callback function, accepting three arguments: error, data, response
+     * data is of type: {@link module:model/Token}
+     */
+    login(login, callback) {
+      let postBody = login;
+      // verify the required parameter 'login' is set
+      if (login === undefined || login === null) {
+        throw new Error("Missing the required parameter 'login' when calling login");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = Token;
+      return this.apiClient.callApi(
+        '/auth/login', 'POST',
         pathParams, queryParams, headerParams, formParams, postBody,
         authNames, contentTypes, accepts, returnType, null, callback
       );

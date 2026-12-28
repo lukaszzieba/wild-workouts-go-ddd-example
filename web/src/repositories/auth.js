@@ -1,131 +1,43 @@
-import {getTestUsers, usersClient} from "./user";
-import firebase from "firebase";
-import {sign} from "jsonwebtoken";
+import {usersClient} from "./user";
 import {trainerClient, trainingsClient} from "./trainings";
 
-class FirebaseAuth {
-    login(login, password) {
-        return firebase.auth().signInWithEmailAndPassword(login, password)
-    }
+const TOKEN_KEY = 'token'
 
-    waitForAuthReady() {
-        return new Promise((resolve) => {
-            firebase
-                .auth()
-                .onAuthStateChanged(function () {
-                    resolve()
-                });
-        })
-    }
+export const Auth = {
+    setToken(token) {
+        localStorage.setItem(TOKEN_KEY, token)
+        setApiClientsAuth(token)
+    },
 
-    getJwtToken(required) {
-        return new Promise((resolve, reject) => {
-            if (!firebase.auth().currentUser) {
-                if (required) {
-                    reject('no user found')
-                } else {
-                    resolve(null)
-                }
-                return
-            }
-
-            firebase.auth().currentUser.getIdToken(false)
-                .then(function (idToken) {
-                    resolve(idToken)
-                })
-                .catch(function (error) {
-                    reject(error)
-                });
-        })
-    }
+    getToken() {
+        return localStorage.getItem(TOKEN_KEY)
+    },
 
     logout() {
-        return new Promise(resolve => {
-            if (!firebase.auth().currentUser) {
-                resolve()
-                return
-            }
+        localStorage.removeItem(TOKEN_KEY)
+        localStorage.removeItem('role')
+        setApiClientsAuth(null)
 
-            return firebase.auth().signOut()
-        })
-    }
-
+        return Promise.resolve()
+    },
 
     isLoggedIn() {
-        return firebase.auth().currentUser != null
+        const token = this.getToken()
+        return !!token && expiresAt(token) > Date.now()
+    },
+}
+
+function expiresAt(token) {
+    try {
+        const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+        return JSON.parse(atob(payload)).exp * 1000
+    } catch (e) {
+        return 0
     }
 }
 
-class MockAuth {
-    login(login, password) {
-        return new Promise((resolve, reject) => {
-            setTimeout(function () {
-                let found = getTestUsers().filter(u => u.login === login && u.password === password);
-
-                if (found) {
-                    localStorage.setItem('_mock_user', JSON.stringify(found[0]));
-                    resolve()
-                } else {
-                    reject('invalid login or password')
-                }
-            }, 500) // simulate http request
-        })
-    }
-
-    waitForAuthReady() {
-        return new Promise((resolve) => {
-            setTimeout(resolve, 50)
-        })
-    }
-
-    getJwtToken() {
-        return new Promise((resolve) => {
-            let user = this.currentMockUser()
-
-            let claims = {
-                'user_uuid': user.uuid,
-                'email': user.login,
-                'role': user.role,
-                'name': user.name,
-            }
-            let token = sign(claims, 'mock_secret')
-            resolve(token)
-        })
-    }
-
-    currentMockUser() {
-        let userStr = localStorage.getItem('_mock_user');
-        if (!userStr) {
-            return null
-        }
-
-        return JSON.parse(userStr)
-    }
-
-    logout() {
-        return new Promise(resolve => {
-            localStorage.setItem('_mock_user', '')
-
-            setTimeout(resolve, 50)
-        })
-    }
-
-    isLoggedIn() {
-        return this.currentMockUser() !== null
-    }
-}
-
-export function setApiClientsAuth(idToken) {
-    usersClient.authentications['bearerAuth'].accessToken = idToken
-    trainerClient.authentications['bearerAuth'].accessToken = idToken
-    trainingsClient.authentications['bearerAuth'].accessToken = idToken
-}
-
-const MOCK_AUTH = process.env.NODE_ENV === 'development'
-export let Auth
-
-if (MOCK_AUTH) {
-    Auth = new MockAuth()
-} else {
-    Auth = new FirebaseAuth()
+export function setApiClientsAuth(token) {
+    usersClient.authentications['bearerAuth'].accessToken = token
+    trainerClient.authentications['bearerAuth'].accessToken = token
+    trainingsClient.authentications['bearerAuth'].accessToken = token
 }

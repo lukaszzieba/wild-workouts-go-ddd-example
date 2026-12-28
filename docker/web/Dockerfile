@@ -1,8 +1,9 @@
-FROM node:13.11.0-alpine3.11
+FROM node:24-alpine
 
-ENV NODE_ENV development
+ENV NODE_ENV=development
+# webpack 4 (vue-cli 4) hashes with md4, which OpenSSL 3 no longer provides
+ENV NODE_OPTIONS=--openssl-legacy-provider
 
-RUN apk add yarn
 ADD start.sh /
 RUN chmod +x /start.sh
 
