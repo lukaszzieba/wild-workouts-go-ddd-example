@@ -4,6 +4,19 @@ Wild Workouts is an example project that we created to show how to build Go appl
 
 No application is perfect from the beginning. With over a dozen coming articles, we will uncover what issues you can find in the current implementation. We will also show how to fix these issues and achieve clean implementation by refactoring.
 
+### About this fork
+
+This is a starting point for learning from the articles below, without Google Cloud.
+It behaves like the original `v2.0`, but uses:
+
+- Postgres with [sqlc](https://sqlc.dev/) instead of Firestore, with a separate schema for each service
+- a login endpoint and JWT instead of Firebase Authentication
+- Docker Compose only, without Terraform and Cloud Run
+
+Business logic in the handlers is left messy on purpose. Refactoring it is the exercise!
+
+Articles 1, 2 and 4 describe the original Google Cloud setup, which is not a part of this fork.
+
 ### Articles
 
 1. [**Too modern Go application? Building a serverless application with Google Cloud Run and Firebase**](https://threedots.tech/post/serverless-cloud-run-firebase-modern-go-application/?utm_source=github.com)
@@ -18,18 +31,13 @@ No application is perfect from the beginning. With over a dozen coming articles,
 - [api](api/) OpenAPI and gRPC definitions
 - [docker](docker/) Dockerfiles
 - [internal](internal/) application code
-- [scripts](scripts/) deployment and development scripts
-- [terraform](terraform/) - infrastructure defintion
+- [scripts](scripts/) development scripts
 - [web](web/) - frontend JavaScript code
-
-### Live Demo
-
-The example application is available at [https://threedotslabs-wildworkouts.web.app/](https://threedotslabs-wildworkouts.web.app/).
 
 ### Running locally
 
-```go
-> docker-compose up
+```
+> docker compose up
 
 # ...
 
@@ -47,35 +55,19 @@ web_1             |   Note that the development build is not optimized.
 web_1             |   To create a production build, run yarn build.
 ```
 
-### Google Cloud Deployment
+Open http://localhost:8080/ and log in with one of the accounts (the password is always `123456`):
 
-```go
-> cd terraform/
-> make
+- `trainer@threedots.tech`
+- `attendee@threedots.tech`
+- `attendee2@threedots.tech`
 
-Fill all required parameters:
-	project [current: wild-workouts project]:       # <----- put your Wild Workouts Google Cloud project name here (it will be created) 
-	user [current: email@gmail.com]:                # <----- put your Google (Gmail, G-suite etc.) e-mail here
-	billing_account [current: My billing account]:  # <----- your billing account name, can be found here https://console.cloud.google.com/billing
-	region [current: europe-west1]: 
-	firebase_location [current: europe-west]: 
+### Development
 
-# it may take a couple of minutes...
+- `make sqlc` generates Go code from `internal/*/sql/queries.sql`
+- `make openapi` generates HTTP servers and JavaScript clients from `api/openapi`
 
-The setup is almost done!
-
-Now you need to enable Email/Password provider in the Firebase console.
-To do this, visit https://console.firebase.google.com/u/0/project/[your-project]/authentication/providers
-
-You can also downgrade the subscription plan to Spark (it's set to Blaze by default).
-The Spark plan is completely free and has all features needed for running this project.
-
-Congratulations! Your project should be available at: https://[your-project].web.app
-
-If it's not, check if the build finished successfully: https://console.cloud.google.com/cloud-build/builds?project=[your-project]
-
-If you need help, feel free to contact us at https://threedots.tech
-```
+The database schema is in `internal/*/sql/schema.sql`. It is loaded only when the database is empty,
+so after changing it recreate the database with `docker compose down -v` (this deletes all local data).
 
 ### Screenshots
 
